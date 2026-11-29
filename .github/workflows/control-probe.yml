@@ -1,0 +1,41 @@
+name: Control probe
+
+# Test aid: starts the official controller app on a GitHub runner (a network
+# separate from Cincilo's server) and asks it to connect to a helper ID, so the
+# rendezvous + relay path can be checked. It prints only the controller's own log
+# lines; it never captures or uploads what the remote screen shows.
+on:
+  workflow_dispatch:
+    inputs:
+      remote-id:
+        type: string
+        required: true
+      seconds:
+        type: string
+        default: "150"
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Install controller
+        run: |
+          sudo apt-get update -qq
+          curl -fsSL -o rd.deb https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.deb
+          sudo apt-get install -y -qq ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri
+      - name: Connect
+        env:
+          RID: ${{ inputs.remote-id }}
+          SECS: ${{ inputs.seconds }}
+        run: |
+          mkdir -p ~/.config/rustdesk
+          printf "rendezvous_server = 'srv1674808.hstgr.cloud:21116'\nnat_type = 1\nserial = 0\n\n[options]\ncustom-rendezvous-server = 'srv1674808.hstgr.cloud'\nkey = 'kMBhblWIU3babGxlLGv47oekooynKvAsmxr13gZ6ey4='\n" > ~/.config/rustdesk/RustDesk2.toml
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          sleep 2
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+          timeout "$SECS" dbus-launch rustdesk --connect "$RID" > rd.log 2>&1 || true
+          echo "---- controller log (no screen content) ----"
+          grep -v "onFocusChange\|Saving frame\|isMaximized" rd.log | sed -E 's/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/x.x.x.x/g' | tail -60
+          echo "---- app log ----"
+          find ~/.local/share/logs -name '*.log' 2>/dev/null | head -3 | while read f; do sed -E 's/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/x.x.x.x/g' "$f" | grep -i "relay\|punch\|connect\|login\|error" | tail -30; done
