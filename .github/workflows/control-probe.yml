@@ -7,9 +7,6 @@ name: Control probe
 on:
   workflow_dispatch:
     inputs:
-      remote-id:
-        type: string
-        required: true
       seconds:
         type: string
         default: "150"
@@ -26,7 +23,8 @@ jobs:
           sudo apt-get install -y -qq ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri
       - name: Connect
         env:
-          RID: ${{ inputs.remote-id }}
+          # The device ID comes from a repository secret so it never shows in public logs.
+          RID: ${{ secrets.PROBE_REMOTE_ID }}
           SECS: ${{ inputs.seconds }}
         run: |
           mkdir -p ~/.config/rustdesk

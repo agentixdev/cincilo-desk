@@ -3,14 +3,11 @@ name: Cincilo helper (Android) end-to-end
 # Installs the published "Cincilo Help" apk in an emulator on this runner, opens it
 # from a session link, starts sharing, then has the official controller app ask to
 # connect through Cincilo's server and answers the prompt. Screens captured are the
-# emulator's (a throw-away device). The session code must belong to a test session.
+# emulator's (a throw-away device). The session code (secret E2E_SESSION_CODE) must
+# belong to a test session.
 on:
   workflow_dispatch:
     inputs:
-      code:
-        description: "Session code of a TEST session"
-        type: string
-        required: true
       answer:
         type: choice
         options: [accept, decline]
@@ -42,7 +39,8 @@ jobs:
       - name: Run the journey in an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          CODE: ${{ inputs.code }}
+          # A TEST session's code, from a repository secret so it never shows in public logs.
+          CODE: ${{ secrets.E2E_SESSION_CODE }}
           ANSWER: ${{ inputs.answer }}
         with:
           api-level: ${{ inputs.api-level }}
