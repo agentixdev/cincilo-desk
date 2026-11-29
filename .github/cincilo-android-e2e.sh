@@ -87,9 +87,13 @@ done
 shot ready; echo "screen: $(labels)"
 
 echo "== read this device's ID (root is available on this emulator image)"
-adb root >/dev/null 2>&1; sleep 3
-RID=$(adb shell "grep -rhs '^id *= *' /data/data/$PKG /data/user/0/$PKG 2>/dev/null" | head -1 | sed -E "s/.*= *'?([0-9A-Za-z]+)'?.*/\1/" | tr -d '\r')
-adb unroot >/dev/null 2>&1; sleep 3
+RID=""
+for i in 1 2 3 4 5; do
+  adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
+  RID=$(adb shell "grep -rhs '^id *= *' /data/data/$PKG /data/user/0/$PKG 2>/dev/null" | head -1 | sed -E "s/.*= *'?([0-9A-Za-z]+)'?.*/\1/" | tr -d '\r')
+  [ -n "$RID" ] && break
+  echo "id not readable yet (adb runs as: $(adb shell id -un | tr -d '\r'))"; sleep 4
+done
 [ -n "$RID" ] || { echo "::error::could not read the device ID"; adb shell "ls -R /data/data/$PKG | head -40"; exit 1; }
 echo "device id has ${#RID} characters"
 
