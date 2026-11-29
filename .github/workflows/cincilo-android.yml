@@ -140,7 +140,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y -o Acquire::Retries=5 \
                clang \
                cmake \
                curl \
@@ -327,7 +327,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y -o Acquire::Retries=5 \
                clang \
                cmake \
                curl \

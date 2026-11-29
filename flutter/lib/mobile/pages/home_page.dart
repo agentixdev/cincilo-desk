@@ -1,4 +1,5 @@
 import 'package:flutter_hbb/cincilo.dart';
+import 'package:flutter_hbb/consts.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
@@ -48,7 +49,11 @@ class HomePageState extends State<HomePage> {
     super.initState();
     initPages();
     // Cincilo helper: the session link can arrive while the app is already open.
-    if (isCinciloHelper && isAndroid) _cinciloLinks = listenUniLinks();
+    if (isCinciloHelper && isAndroid) {
+      _cinciloLinks = listenUniLinks();
+      // The helper draws nothing over other apps.
+      bind.mainSetLocalOption(key: kOptionDisableFloatingWindow, value: 'Y');
+    }
   }
 
   @override

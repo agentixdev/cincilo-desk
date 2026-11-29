@@ -1,3 +1,4 @@
+import 'package:flutter_hbb/cincilo.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -401,6 +402,14 @@ class ServerModel with ChangeNotifier {
         stopService();
       }
     } else {
+      if (isCinciloHelper) {
+        // Cincilo helper: the card on screen already says what happens next, and
+        // Android asks for screen sharing itself. No folder setup (files cannot be
+        // copied), no floating window, no extra warning box.
+        await checkRequestNotificationPermission();
+        startService();
+        return;
+      }
       if (isAndroid) {
         try {
           await AndroidDocuments.requireLogFolder();

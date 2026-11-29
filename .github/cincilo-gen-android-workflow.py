@@ -109,6 +109,12 @@ permissions:
 '''
 env_block = env_block.replace('  UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"\n', '  UPLOAD_ARTIFACT: "true"\n')
 env_block = env_block.replace('  PUBLISH_UPDATE_METADATA: "${{ inputs.publish-update-metadata }}"\n', '')
+libs = libs.replace("sudo apt-get install -y \
+", "sudo apt-get install -y -o Acquire::Retries=5 \
+")
+uni = uni.replace("sudo apt-get install -y \
+", "sudo apt-get install -y -o Acquire::Retries=5 \
+")
 out = head + env_block + 'jobs:\n  generate-bridge:\n    uses: ./.github/workflows/bridge.yml\n\n' + dart_check + libs + uni
 assert 'inputs.upload-artifact' not in out, 'stale input reference'
 io.open('.github/workflows/cincilo-android.yml', 'w', encoding='utf-8', newline='\n').write(out)
