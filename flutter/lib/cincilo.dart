@@ -104,13 +104,24 @@ Future<CinciloExpectation?> cinciloExpectation() async {
 /// like an ordinary one.
 final ValueNotifier<bool?> cinciloRequestExpected = ValueNotifier<bool?>(null);
 
+/// The expert's name as last confirmed by the session ('' when unknown). Shown
+/// while they are connected.
+String cinciloExpertName = '';
+
+/// Who is connected, for the header shown during a session. Pure, for tests.
+String cinciloConnectedName(String confirmedName) =>
+    confirmedName.trim().isEmpty ? 'Your Cincilo expert' : confirmedName.trim();
+
 /// Whether the prompt should steer the person to Decline. Pure, for tests.
 bool cinciloSteerToDecline(bool? expected) => expected != true;
 
 /// Heading of the "can do" list. Pure, for tests.
-String cinciloCanDoHeading(bool? expected) => expected == true
-    ? 'If you accept, your expert can:'
-    : 'If you accept, the person connecting can:';
+String cinciloCanDoHeading(bool? expected, {bool connected = false}) =>
+    connected
+        ? 'While connected, your expert can:'
+        : expected == true
+            ? 'If you accept, your expert can:'
+            : 'If you accept, the person connecting can:';
 
 /// Keep a display name short and printable.
 String cinciloCleanName(String name) {
@@ -192,6 +203,7 @@ class _CinciloAskState extends State<CinciloAsk> {
       _asked = true;
     });
     cinciloRequestExpected.value = e?.expected ?? false;
+    if (e != null && e.expected) cinciloExpertName = e.expertName;
     _tries++;
     if (!(e?.expected ?? false) && _tries < 8) {
       _timer = Timer(const Duration(seconds: 4), _ask);
@@ -244,11 +256,15 @@ class CinciloCanDoList extends StatelessWidget {
   final String device;
   final bool keyboard;
   final bool clipboard;
+
+  /// True once the request was accepted (the list then describes the session).
+  final bool connected;
   const CinciloCanDoList(
       {Key? key,
       required this.device,
       required this.keyboard,
-      required this.clipboard})
+      required this.clipboard,
+      this.connected = false})
       : super(key: key);
 
   /// Pure, for tests.
@@ -276,7 +292,8 @@ class CinciloCanDoList extends StatelessWidget {
       children: [
         ValueListenableBuilder<bool?>(
           valueListenable: cinciloRequestExpected,
-          builder: (_, expected, __) => Text(cinciloCanDoHeading(expected),
+          builder: (_, expected, __) => Text(
+              cinciloCanDoHeading(expected, connected: connected),
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         ),

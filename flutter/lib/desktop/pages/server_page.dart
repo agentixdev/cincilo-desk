@@ -499,7 +499,7 @@ class _CmHeaderState extends State<_CmHeader>
               children: [
                 FittedBox(
                     child: Text(
-                  client.name,
+                  _shownName,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -508,12 +508,13 @@ class _CmHeaderState extends State<_CmHeader>
                   ),
                   maxLines: 1,
                 )),
-                FittedBox(
-                  child: Text(
-                    "(${client.peerId})",
-                    style: TextStyle(color: Colors.white, fontSize: 14),
+                if (!isCinciloHelper)
+                  FittedBox(
+                    child: Text(
+                      "(${client.peerId})",
+                      style: TextStyle(color: Colors.white, fontSize: 14),
+                    ),
                   ),
-                ),
                 if (client.type_() == ClientType.terminal)
                   FittedBox(
                     child: Text(
@@ -606,17 +607,22 @@ class _CmHeaderState extends State<_CmHeader>
         _buildInitialAvatar();
   }
 
+  /// Cincilo helper: the expert's name as confirmed by the session, never the
+  /// connecting computer's name.
+  String get _shownName =>
+      isCinciloHelper ? cinciloConnectedName(cinciloExpertName) : client.name;
+
   Widget _buildInitialAvatar() {
     return Container(
       width: 70,
       height: 70,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: str2color(client.name),
+        color: str2color(_shownName),
         borderRadius: BorderRadius.circular(15.0),
       ),
       child: Text(
-        client.name.isNotEmpty ? client.name[0] : '?',
+        _shownName.isNotEmpty ? _shownName[0] : '?',
         style: TextStyle(
           fontWeight: FontWeight.bold,
           color: Colors.white,
@@ -700,7 +706,8 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
         child: CinciloCanDoList(
             device: 'computer',
             keyboard: client.keyboard,
-            clipboard: client.clipboard),
+            clipboard: client.clipboard,
+            connected: client.authorized),
       );
     }
     return Container(

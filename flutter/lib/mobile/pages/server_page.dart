@@ -818,7 +818,27 @@ class ConnectionManager extends StatelessWidget {
                                               .bodyLarge
                                               ?.color ??
                                           Colors.black))
-                              : ClientInfo(client)),
+                              : isCinciloHelper
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 8),
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                                cinciloConnectedName(
+                                                    cinciloExpertName),
+                                                style: const TextStyle(
+                                                    fontSize: 18,
+                                                    fontWeight:
+                                                        FontWeight.bold)),
+                                            const SizedBox(height: 4),
+                                            const Text(
+                                                'Connected. You can stop at any moment.',
+                                                style: TextStyle(fontSize: 13)),
+                                          ]))
+                                  : ClientInfo(client)),
                       Expanded(
                           flex: -1,
                           child: client.isFileTransfer || !client.authorized

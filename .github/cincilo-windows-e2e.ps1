@@ -90,5 +90,9 @@ $note = Join-Path $out 'note.txt'; ("Cincilo control test " + (Get-Date).ToUnive
 Start-Process notepad.exe $note; Start-Sleep -Seconds 25; Shot 'notepad-open'
 $w = HelperWindows | Where-Object { $_.Title -match '^\d+ - ' } | Select-Object -First 1
 if ($w) { [void][W]::ShowWindow($w.H, 9); [void][W]::SetForegroundWindow($w.H); Start-Sleep -Seconds 2; Shot 'connected-window' }
-Start-Sleep -Seconds 40
+# Leave time for the controller to click into Notepad and type, then show the result.
+Start-Sleep -Seconds 95
+$np = Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($np) { [void][W]::ShowWindow($np.MainWindowHandle, 9); [void][W]::SetForegroundWindow($np.MainWindowHandle); Start-Sleep -Seconds 2 }
+Shot 'after-expert-typed'
 Write-Output 'done'

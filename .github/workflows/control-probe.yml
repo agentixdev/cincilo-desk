@@ -12,6 +12,10 @@ on:
         description: "Upload what the controller shows. ONLY for a throw-away test device (emulator), never a person's device."
         type: boolean
         default: false
+      type-at:
+        description: "Seconds after start at which to click and type on the remote (test device only); 0 = never"
+        type: string
+        default: "0"
       seconds:
         type: string
         default: "150"
@@ -25,13 +29,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           curl -fsSL -o rd.deb https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.deb
-          sudo apt-get install -y -qq -o Acquire::Retries=5 ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri imagemagick
+          sudo apt-get install -y -qq -o Acquire::Retries=5 ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri imagemagick xdotool
       - name: Connect
         env:
           # The device ID comes from a repository secret so it never shows in public logs.
           RID: ${{ secrets.PROBE_REMOTE_ID }}
           SECS: ${{ inputs.seconds }}
           CAPTURE: ${{ inputs.capture }}
+          TYPE_AT: ${{ inputs.type-at }}
         run: |
           mkdir -p ~/.config/rustdesk
           printf "rendezvous_server = 'srv1674808.hstgr.cloud:21116'\nnat_type = 1\nserial = 0\n\n[options]\ncustom-rendezvous-server = 'srv1674808.hstgr.cloud'\nkey = 'kMBhblWIU3babGxlLGv47oekooynKvAsmxr13gZ6ey4='\n" > ~/.config/rustdesk/RustDesk2.toml
@@ -41,6 +46,13 @@ jobs:
           mkdir -p shots
           if [ "$CAPTURE" = "true" ]; then
             ( for i in $(seq 1 40); do sleep 12; import -window root "shots/controller-$(printf '%02d' $i).png" 2>/dev/null || true; done ) &
+          fi
+          if [ "${TYPE_AT:-0}" -gt 0 ] 2>/dev/null; then
+            # Mouse + keyboard through the controller window, twice in case the first lands early.
+            ( for at in "$TYPE_AT" "$((TYPE_AT + 30))"; do
+                sleep "$([ "$at" = "$TYPE_AT" ] && echo "$TYPE_AT" || echo 30)"
+                xdotool mousemove 430 330 click 1 sleep 1 type --delay 120 "typed by the expert at $at s. " || true
+              done ) &
           fi
           timeout "$SECS" dbus-launch rustdesk --connect "$RID" > rd.log 2>&1 || true
           echo "---- controller log (no screen content) ----"

@@ -95,6 +95,13 @@ void main() {
     expect(cinciloCanDoHeading(null), isNot(contains('your expert')));
   });
 
+  test('while connected it shows the confirmed expert, never a computer name', () {
+    expect(cinciloConnectedName('Maya Lindqvist'), 'Maya Lindqvist');
+    expect(cinciloConnectedName('  '), 'Your Cincilo expert');
+    expect(cinciloCanDoHeading(true, connected: true),
+        'While connected, your expert can:');
+  });
+
   test('cleans a display name', () {
     expect(cinciloCleanName('  Jane\nDoe  '), 'Jane Doe');
     expect(cinciloCleanName('x' * 80).length, 41);
