@@ -1,0 +1,45 @@
+name: Cincilo helper (Windows) end-to-end
+
+# Runs the published Windows helper on this runner (a throw-away machine) under a
+# TEST session's file name, waits for a controller on another machine (workflow
+# "Control probe") to ask to connect through Cincilo's server, answers the prompt and
+# captures this runner's own screen. The session code is the secret
+# E2E_SESSION_CODE_WIN so it never shows in public logs.
+on:
+  workflow_dispatch:
+    inputs:
+      answer:
+        type: choice
+        options: [accept, decline]
+        default: accept
+
+jobs:
+  e2e:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          sparse-checkout: .github
+      - name: Get the published helper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/${{ github.repository }}/releases/download/cincilo-helper/cincilo-help.exe" -OutFile cincilo-help.exe
+          (Get-Item cincilo-help.exe).Length
+      - name: Run the journey
+        shell: powershell
+        env:
+          CODE: ${{ secrets.E2E_SESSION_CODE_WIN }}
+        run: |
+          if (-not $env:CODE) { throw "secret E2E_SESSION_CODE_WIN is missing" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .github\cincilo-windows-e2e.ps1 -Code $env:CODE -Answer "${{ inputs.answer }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload what this runner showed
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-e2e-${{ inputs.answer }}
+          path: |
+            e2e-out
+            !e2e-out/note.txt
+          if-no-files-found: warn
