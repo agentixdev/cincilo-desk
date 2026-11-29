@@ -98,6 +98,20 @@ Future<CinciloExpectation?> cinciloExpectation() async {
   }
 }
 
+/// What the session said about the request now on screen: true = expected,
+/// false = not expected (or could not be checked), null = still asking. The accept
+/// buttons and the "can do" list follow it, so an unexpected request never looks
+/// like an ordinary one.
+final ValueNotifier<bool?> cinciloRequestExpected = ValueNotifier<bool?>(null);
+
+/// Whether the prompt should steer the person to Decline. Pure, for tests.
+bool cinciloSteerToDecline(bool? expected) => expected != true;
+
+/// Heading of the "can do" list. Pure, for tests.
+String cinciloCanDoHeading(bool? expected) => expected == true
+    ? 'If you accept, your expert can:'
+    : 'If you accept, the person connecting can:';
+
 /// Keep a display name short and printable.
 String cinciloCleanName(String name) {
   final cleaned = name.replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ').trim();
@@ -166,6 +180,7 @@ class _CinciloAskState extends State<CinciloAsk> {
   @override
   void initState() {
     super.initState();
+    cinciloRequestExpected.value = null;
     _ask();
   }
 
@@ -176,6 +191,7 @@ class _CinciloAskState extends State<CinciloAsk> {
       _expectation = e;
       _asked = true;
     });
+    cinciloRequestExpected.value = e?.expected ?? false;
     _tries++;
     if (!(e?.expected ?? false) && _tries < 8) {
       _timer = Timer(const Duration(seconds: 4), _ask);
@@ -258,8 +274,12 @@ class CinciloCanDoList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('If you accept, your expert can:',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        ValueListenableBuilder<bool?>(
+          valueListenable: cinciloRequestExpected,
+          builder: (_, expected, __) => Text(cinciloCanDoHeading(expected),
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        ),
         const SizedBox(height: 6),
         for (final line in items)
           Padding(

@@ -1134,37 +1134,54 @@ class _CmControlPanel extends StatelessWidget {
               textColor: Colors.white,
               tooltip: 'accept_and_elevate_btn_tooltip'),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (showAccept)
-              Expanded(
-                child: Column(
-                  children: [
-                    buildButton(
-                      context,
-                      color: MyTheme.accent,
-                      onClick: () {
-                        handleAccept(context);
-                        windowManager.minimize();
-                      },
-                      text: 'Accept',
-                      textColor: Colors.white,
+        ValueListenableBuilder<bool?>(
+          valueListenable: cinciloRequestExpected,
+          builder: (context, expected, _) {
+            // Cincilo helper: when the session is not expecting this request,
+            // Decline is the highlighted choice and Accept is the quiet one.
+            final steerToDecline =
+                isCinciloHelper && cinciloSteerToDecline(expected);
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (showAccept)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        buildButton(
+                          context,
+                          color: steerToDecline
+                              ? Colors.transparent
+                              : MyTheme.accent,
+                          border: steerToDecline
+                              ? Border.all(color: Colors.grey)
+                              : null,
+                          onClick: () {
+                            handleAccept(context);
+                            windowManager.minimize();
+                          },
+                          text: 'Accept',
+                          textColor: steerToDecline ? null : Colors.white,
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                Expanded(
+                  child: buildButton(
+                    context,
+                    color:
+                        steerToDecline ? Colors.redAccent : Colors.transparent,
+                    border: steerToDecline
+                        ? null
+                        : Border.all(color: Colors.grey),
+                    onClick: handleDisconnect,
+                    text: isCinciloHelper ? 'Decline' : 'Cancel',
+                    textColor: steerToDecline ? Colors.white : null,
+                  ),
                 ),
-              ),
-            Expanded(
-              child: buildButton(
-                context,
-                color: Colors.transparent,
-                border: Border.all(color: Colors.grey),
-                onClick: handleDisconnect,
-                text: isCinciloHelper ? 'Decline' : 'Cancel',
-                textColor: null,
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ],
     ).marginOnly(bottom: buttonBottomMargin);

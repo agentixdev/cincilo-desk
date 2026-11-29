@@ -590,7 +590,9 @@ class ServerModel with ChangeNotifier {
   void _addTab(Client client) {
     tabController.add(TabInfo(
         key: client.id.toString(),
-        label: client.name,
+        // Cincilo helper: the tab does not repeat the connecting computer's name;
+        // the prompt itself says who is asking, checked with the session.
+        label: isCinciloHelper ? 'Cincilo' : client.name,
         closable: false,
         onTap: () {},
         page: desktop.buildConnectionCard(client)));

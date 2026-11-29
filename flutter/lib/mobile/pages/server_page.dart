@@ -906,12 +906,21 @@ class ConnectionManager extends StatelessWidget {
             serverModel.sendLoginResponse(client, false);
           }).marginOnly(right: 15),
       if (serverModel.approveMode != 'password')
-        ElevatedButton.icon(
-            icon: const Icon(Icons.check),
-            label: Text(translate("Accept")),
-            onPressed: () {
-              serverModel.sendLoginResponse(client, true);
-            }),
+        ValueListenableBuilder<bool?>(
+          valueListenable: cinciloRequestExpected,
+          builder: (context, expected, _) {
+            // Cincilo helper: an unexpected request gets a quiet Accept.
+            final quiet = isCinciloHelper && cinciloSteerToDecline(expected);
+            onAccept() => serverModel.sendLoginResponse(client, true);
+            return quiet
+                ? OutlinedButton(
+                    onPressed: onAccept, child: Text(translate("Accept")))
+                : ElevatedButton.icon(
+                    icon: const Icon(Icons.check),
+                    label: Text(translate("Accept")),
+                    onPressed: onAccept);
+          },
+        ),
     ]);
   }
 

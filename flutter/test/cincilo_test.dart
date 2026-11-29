@@ -86,6 +86,15 @@ void main() {
         ['See your screen', 'Tap and type on your phone']);
   });
 
+  test('steers to Decline unless the session expects the request', () {
+    expect(cinciloSteerToDecline(true), isFalse);
+    expect(cinciloSteerToDecline(false), isTrue);
+    expect(cinciloSteerToDecline(null), isTrue); // still checking
+    expect(cinciloCanDoHeading(true), contains('your expert'));
+    expect(cinciloCanDoHeading(false), isNot(contains('your expert')));
+    expect(cinciloCanDoHeading(null), isNot(contains('your expert')));
+  });
+
   test('cleans a display name', () {
     expect(cinciloCleanName('  Jane\nDoe  '), 'Jane Doe');
     expect(cinciloCleanName('x' * 80).length, 41);
