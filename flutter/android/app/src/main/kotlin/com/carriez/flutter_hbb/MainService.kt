@@ -929,8 +929,10 @@ class MainService : Service() {
         val notification = notificationBuilder
             .setOngoing(false)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setContentTitle(translate("Do you accept?"))
-            .setContentText("$type:$username-$peerId")
+            // Cincilo helper: no computer name or ID here; the app itself says who is
+            // asking, checked with the support session.
+            .setContentTitle("Connection request")
+            .setContentText("Open Cincilo Help to accept or decline.")
             // .setStyle(MediaStyle().setShowActionsInCompactView(0, 1))
             // .addAction(R.drawable.check_blue, "check", genLoginRequestPendingIntent(true))
             // .addAction(R.drawable.close_red, "close", genLoginRequestPendingIntent(false))
@@ -948,8 +950,8 @@ class MainService : Service() {
         val notification = notificationBuilder
             .setOngoing(false)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setContentTitle("$type ${translate("Established")}")
-            .setContentText("$username - $peerId")
+            .setContentTitle("Your expert is connected")
+            .setContentText("Open Cincilo Help to stop at any moment.")
             .build()
         notificationManager.notify(getClientNotifyID(clientID), notification)
     }
