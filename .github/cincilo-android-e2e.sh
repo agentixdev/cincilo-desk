@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end check of "Cincilo Help" (Android) in an emulator on the CI runner:
 # install -> open from a session link -> start sharing -> the session sees the app ->
-# a controller asks to connect -> the accept prompt appears -> accept -> the
-# controller shows the phone's screen.
+# a controller on another machine asks to connect -> the accept prompt appears ->
+# accept (or decline) -> the phone keeps changing what it shows so the controller's
+# captures can be compared.
 # Everything captured here is the emulator's screen (a throw-away device), never a
 # person's device. Usage: cincilo-android-e2e.sh <apk> <session-code> <accept|decline>
 set -uo pipefail
@@ -86,36 +87,17 @@ for i in $(seq 1 20); do
 done
 shot ready; echo "screen: $(labels)"
 
-echo "== read this device's ID (root is available on this emulator image)"
-RID=""
-for i in 1 2 3 4 5; do
-  adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
-  RID=$(adb shell "grep -rhs '^id *= *' /data/data/$PKG /data/user/0/$PKG 2>/dev/null" | head -1 | sed -E "s/.*= *'?([0-9A-Za-z]+)'?.*/\1/" | tr -d '\r')
-  [ -n "$RID" ] && break
-  echo "id not readable yet (adb runs as: $(adb shell id -un | tr -d '\r'))"; sleep 4
-done
-[ -n "$RID" ] || { echo "::error::could not read the device ID"; adb shell "ls -R /data/data/$PKG | head -40"; exit 1; }
-echo "device id has ${#RID} characters"
-
-echo "== controller asks to connect"
-mkdir -p ~/.config/rustdesk
-printf "rendezvous_server = 'srv1674808.hstgr.cloud:21116'\nnat_type = 1\nserial = 0\n\n[options]\ncustom-rendezvous-server = 'srv1674808.hstgr.cloud'\nkey = 'kMBhblWIU3babGxlLGv47oekooynKvAsmxr13gZ6ey4='\n" > ~/.config/rustdesk/RustDesk2.toml
-Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
-sleep 2
-export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
-touch "$OUT/CONNECTING"   # marker: the operator's side now calls "I am connecting"
-( timeout 420 dbus-launch rustdesk --connect "$RID" > "$OUT/controller.log" 2>&1 || true ) &
-
+# The controller runs on ANOTHER machine (workflow "Control probe"), started by
+# whoever plays the expert once the session shows this device as ready.
 echo "== wait for the accept prompt on the phone"
 FOUND=0
-for i in $(seq 1 50); do
+for i in $(seq 1 110); do
   L=$(labels)
   case "$L" in *"Accept"*) FOUND=1; break;; esac
   sleep 4
 done
 shot prompt; echo "prompt: $(labels)"
-import -window root "$OUT/controller-before.png" 2>/dev/null || true
-[ "$FOUND" = 1 ] || { echo "::error::the accept prompt never appeared"; sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/x.x.x.x/g' "$OUT/controller.log" | tail -30; exit 1; }
+[ "$FOUND" = 1 ] || { echo "::error::the accept prompt never appeared"; exit 1; }
 
 if [ "$ANSWER" = decline ]; then
   tap 'Decline'; sleep 5; shot declined; echo "after decline: $(labels)"
@@ -124,12 +106,12 @@ fi
 
 echo "== accept"
 tap 'Accept' || { echo "::error::could not tap Accept"; exit 1; }
-sleep 25
+sleep 20
 shot accepted; echo "phone after accept: $(labels)"
-import -window root "$OUT/controller-connected.png" 2>/dev/null || true
-# Change what the phone shows; the controller must follow.
-adb shell input keyevent KEYCODE_HOME; sleep 8
-shot phone-home
-import -window root "$OUT/controller-after-home.png" 2>/dev/null || true
-sed -E 's/[0-9]{1,3}(\.[0-9]{1,3}){3}/x.x.x.x/g' "$OUT/controller.log" | grep -v "onFocusChange\|isMaximized" | tail -25
+# Change what the phone shows, slowly, so the controller's captures can follow.
+adb shell input keyevent KEYCODE_HOME; sleep 20; shot phone-home
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 25; shot phone-settings
+adb shell am start -n "$PKG/com.carriez.flutter_hbb.MainActivity" >/dev/null 2>&1; sleep 15
+shot phone-connected; echo "phone while connected: $(labels)"
+sleep 20
 echo done

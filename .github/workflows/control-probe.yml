@@ -3,10 +3,15 @@ name: Control probe
 # Test aid: starts the official controller app on a GitHub runner (a network
 # separate from Cincilo's server) and asks it to connect to a helper ID, so the
 # rendezvous + relay path can be checked. It prints only the controller's own log
-# lines; it never captures or uploads what the remote screen shows.
+# lines. It captures what the remote screen shows ONLY when `capture` is set, which is
+# for a throw-away test device (an emulator), never a person's device.
 on:
   workflow_dispatch:
     inputs:
+      capture:
+        description: "Upload what the controller shows. ONLY for a throw-away test device (emulator), never a person's device."
+        type: boolean
+        default: false
       seconds:
         type: string
         default: "150"
@@ -20,20 +25,32 @@ jobs:
         run: |
           sudo apt-get update -qq
           curl -fsSL -o rd.deb https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.deb
-          sudo apt-get install -y -qq ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri
+          sudo apt-get install -y -qq -o Acquire::Retries=5 ./rd.deb xvfb dbus-x11 libegl1 libgl1-mesa-dri imagemagick
       - name: Connect
         env:
           # The device ID comes from a repository secret so it never shows in public logs.
           RID: ${{ secrets.PROBE_REMOTE_ID }}
           SECS: ${{ inputs.seconds }}
+          CAPTURE: ${{ inputs.capture }}
         run: |
           mkdir -p ~/.config/rustdesk
           printf "rendezvous_server = 'srv1674808.hstgr.cloud:21116'\nnat_type = 1\nserial = 0\n\n[options]\ncustom-rendezvous-server = 'srv1674808.hstgr.cloud'\nkey = 'kMBhblWIU3babGxlLGv47oekooynKvAsmxr13gZ6ey4='\n" > ~/.config/rustdesk/RustDesk2.toml
           Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
           sleep 2
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p shots
+          if [ "$CAPTURE" = "true" ]; then
+            ( for i in $(seq 1 40); do sleep 12; import -window root "shots/controller-$(printf '%02d' $i).png" 2>/dev/null || true; done ) &
+          fi
           timeout "$SECS" dbus-launch rustdesk --connect "$RID" > rd.log 2>&1 || true
           echo "---- controller log (no screen content) ----"
           grep -v "onFocusChange\|Saving frame\|isMaximized" rd.log | sed -E 's/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/x.x.x.x/g' | tail -60
           echo "---- app log ----"
           find ~/.local/share/logs -name '*.log' 2>/dev/null | head -3 | while read f; do sed -E 's/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/x.x.x.x/g' "$f" | grep -i "relay\|punch\|connect\|login\|error" | tail -30; done
+      - name: Upload what the controller showed (test device only)
+        if: ${{ inputs.capture }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: controller-view
+          path: shots
+          if-no-files-found: warn
