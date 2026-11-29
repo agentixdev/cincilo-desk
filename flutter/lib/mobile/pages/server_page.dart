@@ -1,3 +1,4 @@
+import 'package:flutter_hbb/cincilo.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -188,8 +189,30 @@ class _ServerPageState extends State<ServerPage> {
     super.initState();
     _updateTimer = periodic_immediate(const Duration(seconds: 3), () async {
       await gFFI.serverModel.fetchID();
+      await _cinciloTick();
     });
     gFFI.serverModel.checkAndroidPermission();
+  }
+
+  // Cincilo helper: once screen sharing is on, tell the support session which
+  // device this is (again whenever a new session link is tapped).
+  String _cinciloAnnounced = '';
+  bool _cinciloBusy = false;
+
+  Future<void> _cinciloTick() async {
+    if (!isCinciloHelper || _cinciloBusy) return;
+    final code = cinciloCode();
+    if (code.isEmpty || code == _cinciloAnnounced) return;
+    if (!gFFI.serverModel.mediaOk) return;
+    _cinciloBusy = true;
+    try {
+      if (await cinciloAnnounce()) {
+        _cinciloAnnounced = code;
+        if (mounted) setState(() {});
+      }
+    } finally {
+      _cinciloBusy = false;
+    }
   }
 
   @override
@@ -211,9 +234,13 @@ class _ServerPageState extends State<ServerPage> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         buildPresetPasswordWarningMobile(),
-                        gFFI.serverModel.isStart
-                            ? ServerInfo()
-                            : ServiceNotRunningNotification(),
+                        isCinciloHelper
+                            ? CinciloHelperStatus(
+                                announced: _cinciloAnnounced.isNotEmpty &&
+                                    _cinciloAnnounced == cinciloCode())
+                            : gFFI.serverModel.isStart
+                                ? ServerInfo()
+                                : ServiceNotRunningNotification(),
                         const ConnectionManager(),
                         const PermissionChecker(),
                         SizedBox.fromSize(size: const Size(0, 15.0)),
@@ -226,6 +253,40 @@ class _ServerPageState extends State<ServerPage> {
 
 void checkService() async {
   gFFI.invokeMethod("check_service");
+}
+
+/// Cincilo helper: one plain card instead of ID / password / service wording.
+class CinciloHelperStatus extends StatelessWidget {
+  final bool announced;
+  const CinciloHelperStatus({Key? key, required this.announced})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final serverModel = Provider.of<ServerModel>(context);
+    final sharing = serverModel.mediaOk;
+    final c = cinciloHelperStatusCopy(
+        sharing: sharing,
+        hasCode: cinciloCode().isNotEmpty,
+        announced: announced);
+    final ready = sharing && announced;
+    return PaddingCard(
+        title: c[0],
+        titleIcon: Icon(ready ? Icons.check_circle : Icons.info_outline,
+            color: ready ? Colors.green : MyTheme.accent),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(c[1], style: const TextStyle(fontSize: 14, height: 1.35)),
+            if (!sharing)
+              ElevatedButton.icon(
+                      icon: const Icon(Icons.play_arrow),
+                      onPressed: serverModel.toggleService,
+                      label: const Text('Start'))
+                  .marginOnly(top: 10),
+          ],
+        ));
+  }
 }
 
 class ServiceNotRunningNotification extends StatelessWidget {
@@ -627,7 +688,7 @@ class _PermissionCheckerState extends State<PermissionChecker> {
         serverModel.clients.any((c) => !c.disconnected) &&
         !allowPermChangeInAcceptWindow;
     return PaddingCard(
-        title: translate("Permissions"),
+        title: isCinciloHelper ? 'Sharing' : translate("Permissions"),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           serverModel.mediaOk && !hideStopService
               ? ElevatedButton.icon(
@@ -644,16 +705,20 @@ class _PermissionCheckerState extends State<PermissionChecker> {
                 translate("Screen Capture"),
                 serverModel.mediaOk,
                 !serverModel.mediaOk &&
+                        !isCinciloHelper &&
                         gFFI.userModel.userName.value.isEmpty &&
                         bind.mainGetLocalOption(key: "show-scam-warning") != "N"
                     ? () => showScamWarning(context, serverModel)
                     : serverModel.toggleService),
           PermissionRow(
-            translate("Input Control"),
+            isCinciloHelper
+                ? 'Let your expert tap and type (optional)'
+                : translate("Input Control"),
             serverModel.inputOk,
             serverModel.toggleInput,
           ),
-          PermissionRow(
+          if (!isCinciloHelper)
+            PermissionRow(
             translate("Transfer file"),
             serverModel.fileOk,
             serverModel.toggleFile,
@@ -672,7 +737,8 @@ class _PermissionCheckerState extends State<PermissionChecker> {
               enabled: !permissionChangeLocked,
               onTap: _selectFolder,
             ),
-          hasAudioPermission
+          if (!isCinciloHelper)
+            hasAudioPermission
               ? PermissionRow(translate("Audio Capture"), serverModel.audioOk,
                   serverModel.toggleAudio,
                   enabled: !permissionChangeLocked)
@@ -737,7 +803,20 @@ class ConnectionManager extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(child: ClientInfo(client)),
+                      Expanded(
+                          child: isCinciloHelper && !client.authorized
+                              ? Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  child: CinciloAsk(
+                                      device: 'phone',
+                                      titleSize: 18,
+                                      color: Theme.of(context)
+                                              .textTheme
+                                              .bodyLarge
+                                              ?.color ??
+                                          Colors.black))
+                              : ClientInfo(client)),
                       Expanded(
                           flex: -1,
                           child: client.isFileTransfer || !client.authorized
@@ -758,10 +837,18 @@ class ConnectionManager extends StatelessWidget {
                   ),
                   client.authorized
                       ? const SizedBox.shrink()
-                      : Text(
-                          translate("android_new_connection_tip"),
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ).marginOnly(bottom: 5),
+                      : isCinciloHelper
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: CinciloCanDoList(
+                                  device: 'phone',
+                                  keyboard: client.keyboard,
+                                  clipboard: client.clipboard),
+                            ).marginOnly(bottom: 8)
+                          : Text(
+                              translate("android_new_connection_tip"),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ).marginOnly(bottom: 5),
                   client.authorized
                       ? _buildDisconnectButton(client)
                       : _buildNewConnectionHint(serverModel, client),
@@ -814,7 +901,7 @@ class ConnectionManager extends StatelessWidget {
   Widget _buildNewConnectionHint(ServerModel serverModel, Client client) {
     return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       TextButton(
-          child: Text(translate("Dismiss")),
+          child: Text(translate(isCinciloHelper ? "Decline" : "Dismiss")),
           onPressed: () {
             serverModel.sendLoginResponse(client, false);
           }).marginOnly(right: 15),

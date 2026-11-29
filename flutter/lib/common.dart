@@ -1,3 +1,4 @@
+import 'package:flutter_hbb/cincilo.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -2254,6 +2255,15 @@ setEnvTerminalAdmin() {
 
 // uri link handler
 bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
+  if (isCinciloHelper) {
+    // The helper understands exactly one link: its session link.
+    final link = uriString ??
+        uri?.toString() ??
+        (cmdArgs != null && cmdArgs.isNotEmpty ? cmdArgs[0] : null);
+    if (link == null || !link.startsWith('$kCinciloScheme:')) return false;
+    cinciloAdoptLink(link);
+    return true;
+  }
   List<String>? args;
   if (cmdArgs != null && cmdArgs.isNotEmpty) {
     args = cmdArgs;

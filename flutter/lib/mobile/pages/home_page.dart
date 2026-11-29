@@ -1,3 +1,5 @@
+import 'package:flutter_hbb/cincilo.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
 import 'package:flutter_hbb/mobile/pages/settings_page.dart';
@@ -39,14 +41,29 @@ class HomePageState extends State<HomePage> {
     });
   }
 
+  StreamSubscription? _cinciloLinks;
+
   @override
   void initState() {
     super.initState();
     initPages();
+    // Cincilo helper: the session link can arrive while the app is already open.
+    if (isCinciloHelper && isAndroid) _cinciloLinks = listenUniLinks();
+  }
+
+  @override
+  void dispose() {
+    _cinciloLinks?.cancel();
+    super.dispose();
   }
 
   void initPages() {
     _pages.clear();
+    if (isCinciloHelper && isAndroid) {
+      // Nothing to browse in the helper: one page, no tabs.
+      _pages.add(ServerPage());
+      return;
+    }
     if (!bind.isIncomingOnly()) {
       _pages.add(ConnectionPage(
         appBarActions: [],
@@ -79,7 +96,9 @@ class HomePageState extends State<HomePage> {
             title: appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
-          bottomNavigationBar: BottomNavigationBar(
+          bottomNavigationBar: _pages.length < 2
+              ? null
+              : BottomNavigationBar(
             key: navigationBarKey,
             items: _pages
                 .map((page) =>

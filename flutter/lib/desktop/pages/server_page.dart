@@ -1,5 +1,6 @@
 // original cm window in Sciter version.
 
+import 'package:flutter_hbb/cincilo.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -455,6 +456,19 @@ class _CmHeaderState extends State<_CmHeader>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (isCinciloHelper && !client.authorized) {
+      // Cincilo helper: say who is asking in plain words, checked with the session.
+      return Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10.0),
+          color: const Color(0xff1f2a24),
+        ),
+        margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
+        padding: EdgeInsets.all(12.0),
+        child: CinciloAsk(device: 'computer'),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10.0),
@@ -666,6 +680,29 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
     final canModifyPermission =
         bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
             'N';
+    if (isCinciloHelper) {
+      return Container(
+        width: double.infinity,
+        margin: EdgeInsets.all(5.0),
+        padding: EdgeInsets.all(12.0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10.0),
+          color: Theme.of(context).colorScheme.background,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.2),
+              spreadRadius: 1,
+              blurRadius: 1,
+              offset: Offset(0, 1.5),
+            ),
+          ],
+        ),
+        child: CinciloCanDoList(
+            device: 'computer',
+            keyboard: client.keyboard,
+            clipboard: client.clipboard),
+      );
+    }
     return Container(
       width: double.infinity,
       height: 160.0,
@@ -1030,7 +1067,7 @@ class _CmControlPanel extends StatelessWidget {
               color: Colors.white,
               size: 14,
             ),
-            text: 'Elevate',
+            text: isCinciloHelper ? 'Allow administrator actions' : 'Elevate',
             textColor: Colors.white,
           ),
         ),
@@ -1123,7 +1160,7 @@ class _CmControlPanel extends StatelessWidget {
                 color: Colors.transparent,
                 border: Border.all(color: Colors.grey),
                 onClick: handleDisconnect,
-                text: 'Cancel',
+                text: isCinciloHelper ? 'Decline' : 'Cancel',
                 textColor: null,
               ),
             ),
