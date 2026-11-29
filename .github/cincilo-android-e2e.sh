@@ -25,14 +25,16 @@ try:
 except Exception:
     sys.exit(0)
 rx = re.compile(sys.argv[2], re.I)
+found = None  # the LAST match: a dialog is drawn after the page behind it
 for n in root.iter('node'):
     label = (n.get('text') or '') + '\n' + (n.get('content-desc') or '')
     if any(rx.fullmatch(part.strip()) for part in label.split('\n') if part.strip()):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            break
+            found = ((x1 + x2) // 2, (y1 + y2) // 2)
+if found:
+    print(*found)
 PY
 )
   if [ -n "$xy" ]; then echo "tap '$1' at $xy"; adb shell input tap $xy; return 0; fi
@@ -107,7 +109,8 @@ fi
 echo "== accept"
 tap 'Accept' || { echo "::error::could not tap Accept"; exit 1; }
 sleep 20
-shot accepted; echo "phone after accept: $(labels)"
+shot accepted; L=$(labels); echo "phone after accept: $L"
+case "$L" in *"Disconnect"*) echo "RESULT: the phone shows the session as connected";; *) echo "::error::the phone does not show a connected session"; exit 1;; esac
 # Change what the phone shows, slowly, so the controller's captures can follow.
 adb shell input keyevent KEYCODE_HOME; sleep 20; shot phone-home
 adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 25; shot phone-settings

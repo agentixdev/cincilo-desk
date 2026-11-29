@@ -656,6 +656,47 @@ class ServerModel with ChangeNotifier {
         close();
       }
 
+      if (isCinciloHelper && content == 'android_new_connection_tip') {
+        // Cincilo helper: the connection request, in the same words as on the
+        // page behind it: who is asking (checked with the session) and what
+        // they will be able to do.
+        return CustomAlertDialog(
+          title: const Text('Connection request'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CinciloAsk(
+                  device: 'phone',
+                  titleSize: 18,
+                  color: Theme.of(context).textTheme.bodyLarge?.color ??
+                      Colors.black),
+              const SizedBox(height: 12),
+              CinciloCanDoList(
+                  device: 'phone',
+                  keyboard: client.keyboard,
+                  clipboard: client.clipboard),
+            ],
+          ),
+          actions: [
+            ValueListenableBuilder<bool?>(
+              valueListenable: cinciloRequestExpected,
+              builder: (_, expected, __) {
+                // An unexpected request gets a quiet Accept and a filled Decline.
+                final quiet = cinciloSteerToDecline(expected);
+                return Row(mainAxisSize: MainAxisSize.min, children: [
+                  dialogButton("Decline", onPressed: cancel, isOutline: !quiet),
+                  if (approveMode != 'password')
+                    dialogButton("Accept", onPressed: submit, isOutline: quiet),
+                ]);
+              },
+            ),
+          ],
+          onSubmit: submit,
+          onCancel: cancel,
+        );
+      }
+
       return CustomAlertDialog(
         title:
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

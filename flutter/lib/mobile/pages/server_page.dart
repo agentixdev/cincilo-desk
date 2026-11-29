@@ -697,7 +697,9 @@ class _PermissionCheckerState extends State<PermissionChecker> {
                               MaterialStateProperty.all(Colors.red)),
                       icon: const Icon(Icons.stop),
                       onPressed: serverModel.toggleService,
-                      label: Text(translate("Stop service")))
+                      label: Text(isCinciloHelper
+                          ? 'Stop sharing'
+                          : translate("Stop service")))
                   .marginOnly(bottom: 8)
               : SizedBox.shrink(),
           if (!hideStopService || !serverModel.mediaOk)
