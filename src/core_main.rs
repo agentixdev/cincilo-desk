@@ -105,6 +105,10 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
+    // Cincilo: the main window tells its support session which ID this device has.
+    if args.is_empty() {
+        crate::cincilo::announce_in_background();
+    }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]
