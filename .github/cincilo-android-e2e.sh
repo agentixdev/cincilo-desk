@@ -66,6 +66,13 @@ adb shell pm list packages | grep -q "$PKG" || { echo "::error::package $PKG mis
 # Notification permission (Android 13+) so the sharing notification can show.
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
+# Tap-and-type is the customer's own choice (a switch in the app that leads to
+# Android's Accessibility settings). The test switches it on directly so the
+# request can be checked with that permission too; the settings journey itself is
+# not exercised here.
+adb shell settings put secure enabled_accessibility_services "$PKG/com.carriez.flutter_hbb.InputService" 2>/dev/null || true
+adb shell settings put secure accessibility_enabled 1 2>/dev/null || true
+
 echo "== open the app from the session link"
 adb shell am start -W -a android.intent.action.VIEW -d "cincilo-help://session/$CODE" "$PKG" | tail -3
 sleep 15
