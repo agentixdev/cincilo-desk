@@ -89,9 +89,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      // Cincilo helper: the customer has nothing to read out or type (the helper
+      // reports itself to the support session), so no ID or password is shown.
+      if (isIncomingOnly) buildCinciloHelperNote(context),
+      if (!isIncomingOnly) buildTip(context),
+      if (!isIncomingOnly && !isOutgoingOnly) buildIDBoard(context),
+      if (!isIncomingOnly && !isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -380,6 +383,30 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildCinciloHelperNote(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('You are ready', style: text.titleLarge),
+          const SizedBox(height: 10),
+          Text(
+            'Keep this window open. When your Cincilo expert asks to connect, '
+            'you will be asked to accept.',
+            style: text.bodyMedium,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Nothing is installed. Close this window at any time to end it.',
+            style: text.bodySmall,
           ),
         ],
       ),
